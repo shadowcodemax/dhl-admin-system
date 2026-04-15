@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DHL Express | Track Your Package</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, sans-serif; }
+        body { background: #f0f2f5; min-height: 100vh; }
+        .login-container, .dashboard-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #f5f7fa, #e9eef3); }
+        .login-card, .dashboard-card { background: white; border-radius: 40px; padding: 48px 40px; max-width: 500px; width: 100%; text-align: center; box-shadow: 0 20px 40px rgba(0,0,0,0.15); }
+        .dhl-logo { width: 110px; margin-bottom: 24px; }
+        .social-btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 14px; margin: 12px 0; border: 1px solid #e2e8f0; border-radius: 60px; background: white; font-size: 16px; font-weight: 500; cursor: pointer; transition: all 0.2s; }
+        .social-btn:hover { background: #f8fafc; transform: scale(0.98); }
+        .dashboard-container { display: none; flex-direction: column; }
+        .dashboard-card { max-width: 800px; }
+        .track-input-group { display: flex; gap: 12px; margin: 20px 0; flex-wrap: wrap; }
+        .track-input-group input { flex: 3; padding: 16px 20px; border: 1px solid #cfdee9; border-radius: 60px; font-size: 16px; }
+        .track-input-group button { flex: 1; background: #d40511; color: white; border: none; border-radius: 60px; font-weight: bold; cursor: pointer; }
+        .result-area { margin-top: 32px; display: none; }
+        .shipment-status { background: #fef9e6; border-left: 5px solid #ffcc00; padding: 20px; border-radius: 24px; margin-bottom: 24px; }
+        .map-container { height: 350px; width: 100%; border-radius: 24px; overflow: hidden; }
+        .logout-btn { background: #d40511; color: white; border: none; padding: 10px 24px; border-radius: 40px; cursor: pointer; margin-top: 20px; }
+        .user-info { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0; }
+        .my-shipments { margin-top: 30px; text-align: left; }
+        .shipment-item { background: #f8f9fa; padding: 15px; border-radius: 16px; margin-bottom: 10px; cursor: pointer; transition: all 0.2s; }
+        .shipment-item:hover { background: #e9ecef; transform: translateX(5px); }
+        .admin-link { margin-top: 20px; font-size: 14px; }
+        .admin-link a { color: #d40511; text-decoration: none; }
+    </style>
+</head>
+<body>
+<div id="loginContainer" class="login-container">
+    <div class="login-card">
+        <img class="dhl-logo" src="https://upload.wikimedia.org/wikipedia/commons/a/ac/DHL_Logo.svg" alt="DHL">
+        <h2>Track Your Package</h2>
+        <p style="color:#5a6874; margin-bottom: 28px;">Sign in to view your shipments</p>
+        <div id="customerGoogleSignIn" class="social-btn"><i class="fab fa-google"></i> Sign in with Google</div>
+        <div id="customerAppleSignIn" class="social-btn"><i class="fab fa-apple"></i> Sign in with Apple</div>
+    </div>
+</div>
+<div id="customerDashboard" class="dashboard-container">
+    <div class="dashboard-card">
+        <div class="user-info"><div><i class="fas fa-user-circle" style="font-size:40px;color:#d40511;"></i> <span id="userEmailDisplay"></span></div><button id="logoutBtn" class="logout-btn" style="margin:0;">Sign Out</button></div>
+        <h3>Track a package</h3>
+        <div class="track-input-group"><input type="text" id="trackingNumber" placeholder="Enter tracking number"><button id="trackBtn">Track</button></div>
+        <div id="resultArea" class="result-area"></div>
+        <div class="my-shipments"><h3>Your shipments</h3><div id="shipmentsList">Loading...</div></div>
+        <div id="adminLink" class="admin-link" style="display:none;"><a href="admin.html">Go to Admin Dashboard</a></div>
+    </div>
+</div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const firebaseConfig = { apiKey: "AIzaSyDROJ6s1F0lvCemsVmlvy7YrAVTvzYPEyY", authDomain: "dhl-tracker-8a748.firebaseapp.com", projectId: "dhl-tracker-8a748", storageBucket: "dhl-tracker-8a748.firebasestorage.app", messagingSenderId: "278681780434", appId: "1:278681780434:web:d83730b2f577d1f24fed0b" };
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+document.getElementById('customerGoogleSignIn')?.addEventListener('click', async()=>{ const provider=new firebase.auth.GoogleAuthProvider(); try{ await auth.signInWithPopup(provider); }catch(e){ alert(e.message); } });
+document.getElementById('customerAppleSignIn')?.addEventListener('click', async()=>{ const provider=new firebase.auth.OAuthProvider('apple.com'); try{ await auth.signInWithPopup(provider); }catch(e){ alert(e.message); } });
+document.getElementById('logoutBtn')?.addEventListener('click', async()=>{ await auth.signOut(); });
+async function loadMyShipments(email){ try{ const r=await fetch(`/api/my-shipments?email=${encodeURIComponent(email)}`); const s=await r.json(); if(s.length===0){ document.getElementById('shipmentsList').innerHTML='<p>No shipments found.</p>'; return; } document.getElementById('shipmentsList').innerHTML=s.map(s=>`<div class="shipment-item" onclick="trackSpecificShipment('${s.trackingNumber}')"><div><strong>${s.trackingNumber}</strong><p>${s.status}</p></div><div>${s.location}<br>${s.eta}</div></div>`).join(''); }catch(e){ document.getElementById('shipmentsList').innerHTML='<p>Error loading shipments. Make sure server is running.</p>'; } }
+window.trackSpecificShipment=function(tn){ document.getElementById('trackingNumber').value=tn; trackPackage(); };
+window.trackPackage=async function(){ const tn=document.getElementById('trackingNumber').value.trim(); if(!tn){ alert('Enter tracking number'); return; } try{ const r=await fetch(`/api/track/${tn}`); if(!r.ok)throw new Error('Not found'); const s=await r.json(); const ra=document.getElementById('resultArea'); ra.style.display='block'; ra.innerHTML=`<div class="shipment-status"><h3>${s.trackingNumber}</h3><p><strong>Status:</strong> ${s.status}</p><p><strong>Location:</strong> ${s.location}</p><p><strong>ETA:</strong> ${s.eta}</p></div><div class="map-container" id="liveMap"></div>`; setTimeout(()=>{ const md=document.getElementById('liveMap'); if(!md)return; if(window.mapInstance)window.mapInstance.remove(); window.mapInstance=L.map('liveMap').setView([s.lat,s.lng],13); L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'OpenStreetMap'}).addTo(window.mapInstance); L.marker([s.lat,s.lng],{icon:L.divIcon({html:'<div style="background:#d40511;width:32px;height:32px;border-radius:50%;border:3px solid #ffcc00;display:flex;align-items:center;justify-content:center;"><span style="color:white;">📦</span></div>',iconSize:[38,38]})}).addTo(window.mapInstance).bindPopup(`${s.location}<br>${s.status}`).openPopup(); },50); }catch(e){ alert('Tracking number not found'); } };
+async function checkIfAdmin(email){ try{ const r=await fetch(`/api/is-admin/${email}`); const d=await r.json(); if(d.isAdmin) document.getElementById('adminLink').style.display='block'; }catch(e){} }
+auth.onAuthStateChanged(async(user)=>{ if(user){ document.getElementById('loginContainer').style.display='none'; document.getElementById('customerDashboard').style.display='flex'; document.getElementById('userEmailDisplay').innerText=user.email; await loadMyShipments(user.email); await checkIfAdmin(user.email); }else{ document.getElementById('loginContainer').style.display='flex'; document.getElementById('customerDashboard').style.display='none'; if(window.mapInstance)window.mapInstance.remove(); } });
+document.getElementById('trackBtn')?.addEventListener('click',trackPackage);
+document.getElementById('trackingNumber')?.addEventListener('keypress',(e)=>{ if(e.key==='Enter') trackPackage(); });
+</script>
+</body>
+</html>
+

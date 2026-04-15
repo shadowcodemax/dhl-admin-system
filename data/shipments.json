@@ -1,0 +1,38 @@
+{
+  "shipments": [
+    {
+      "id": "1",
+      "trackingNumber": "DHL987654",
+      "status": "Out for Delivery",
+      "location": "Miami, FL",
+      "lat": 25.7617,
+      "lng": -80.1918,
+      "eta": "Today, 6:00 PM",
+      "customerEmail": "customer1@example.com",
+      "lastUpdated": "2026-04-15T21:26:16.980Z",
+      "history": [
+        {
+          "status": "Package picked up",
+          "location": "Miami, FL",
+          "timestamp": "2026-04-15T21:26:17.030Z"
+        }
+      ]
+    },
+    {
+      "id": "2",
+      "trackingNumber": "1234567890",
+      "status": "In Transit",
+      "location": "Chicago, IL",
+      "lat": 41.8781,
+      "lng": -87.6298,
+      "eta": "April 18, 2026",
+      "customerEmail": "customer2@example.com",
+      "lastUpdated": "2026-04-15T21:26:17.030Z",
+      "history": []
+    }
+  ],
+  "adminEmails": [
+    "lisasmithfxp05@gmail.coml@gmail.com",
+"muhammedadedokun090@gmail.com"
+  ]
+}
