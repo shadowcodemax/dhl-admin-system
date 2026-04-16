@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DHL Admin | Manage Shipments</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.8.0/firebase-auth-compat.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: system-ui, sans-serif; }
+        body { background: #f0f2f5; padding: 20px; }
+        .admin-header { background: #d40511; color: white; padding: 20px 30px; border-radius: 20px; margin-bottom: 30px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; }
+        .admin-container { max-width: 1400px; margin: 0 auto; }
+        .stats { display: grid; grid-template-columns: repeat(auto-fit,         .stats { display:         .statsottom: 30px; }
+        .stat-card { background: white; padding: 20px; border-radius: 20px; text-align: center; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .stat-card h3         .stat-card h3         .stat-card h3         .stat-card h3         .stat-card h3         .stat-e; padding: 1        .stat-card h3         .stat-card h3         .stat-card h3         .stat-card h3    ipments-table { background: white; border-radius: 20px; overflow-x: auto; padding: 20px; margin-top: 20px; }        .stat-card h3         .stat-card h3         .stat-card h3         .stat-card h3        -a        .stat-card h3         .stat-card h3             .edit-btn { background: #ffc107; padding: 6px 12px; border: none; border-radius: 20px; cursor: pointer; margin: 2px; }
+        .delete-btn { background: #dc3545; color: white; padding: 6px 12px; border: no        .delete-btn { background: #dc3545; color: white; paddiisplay: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); justify-content: center; align-items: center; z-index: 1000; }
+        .modal-content { background: white; padding: 30px; border-radius: 20px; width: 90%; max-width: 500px; }
+        .modal-content input { width: 100%; padding: 12px; margin: 10px 0; border: 1px solid #cfdee9; border-radius: 10px; }
+        .login-container { display: flex; justify-content: center; align-items: center; min-height: 100vh; background: linear-gradient(135deg, #f5f7fa, #e9eef3); }
+        .login-card { background: white; border-radius: 40px; padding: 48px 40px; max-width: 480px; text-align: center; }
+        .social-btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 14px; margin: 12px 0; border: 1px solid #e2e8f0; border-radius: 60px;         .social-btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 14px; margin: 12px 0; border: 1px solid #e2e8f0; border-radius: 60px;         .social-btn { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; padding: 14px; margi.org/wikipedia/commons/a/ac/DHL_Logo.svg" alt="DHL Logo" style="width: 100px;">
+        <h2>Admin Login</h2>
+                                                                                                                                errorMsg" style="color:red; display:none;">Not authorized as admin</div>
+    </div>
+</div>
+<div id="adminDashboard" style="display:none">
+    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <divpa    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <divpa    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <divpa    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <divpa    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class="admin-contai    <div class=me    <div class="admin-contable><thead><tr><th>Tracking</th><th>Customer</th><th>Status</th><th>Location</th><th>ETA</th><th>Actions</th></tr></thead><tbody id="shipmentsTableBody"></tbody></table>
+        </div>
+    </div>
+</div>
+<div id="shipmentModal" class="modal">
+    <div class="modal-content">
+        <h3 id="modalTitle">Add Shipment</h3>
+        <input id="modalTrackingNumber" placeholder="Tracking Number">
+        <input id="modalCustomerEmail" placeholder="Customer Email">
+        <input id="modalStatus" placeholder="Status">
+        <input id="modalLocation" placeholder="Location">
+        <input id="modalLat" placeholder="Latitude">
+        <input id="modalLng" placeholder="Longitude">
+        <input id="modalEta" placeholder="ETA">
+        <button onclick="saveShipment()">Save</button>
+        <button onclick="closeModal()">Cancel</button>
+    </div>
+</div>
+<script>
+const firebaseConfig = {
+    apiKey: "AIzaSyDROJ6s1F0lvCemsVmlvy7YrAVTvzYPEyY",
+    authDomain: "dhl-tracker-8a748.firebaseapp.com",
+    projectId: "dhl-tracker-8a748",
+    storageBucket: "dhl-tracker-8a748.firebasestorage.app",
+    messagingSenderId: "278681780434",
+    appId: "1:278681780434:web:d83730b2f577d1f24fed0b"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+let editingId = null;
+
+document.getElementById('adminGoogleSignIn')?.addEventListener('click', async () => {
+    const provider = new firebase.auth.GoogleAuthProvider();
+    try { await auth.signInWithPopup(provider); }
+    catch(e) { alert(e.message); }
+});
+
+async function loadShipments() {
+    const res = await fetch('/api/all-shipments');
+    const shipments = await res.json();
+    document.getElementById('shipmentsTableBody').innerHTML = shipments.map(s => `
+        <tr><td>${s.trackingNumber}</td><td>${s.customerEmail}</td><td>${s.status}</td><td>${s.location}</td><td>${s.eta}</td>
+        <td><button class       bt        <td><button claal('${s.id}')">Edit</button><button class="delete-btn" onclick="deleteShipment('${s.id}')">Del</button></td>
+                                   document.getElementById('totalShipments').innerText = shipments.length;
+    document.getElementById('    document.geerText = shipments.filter(s => s.status ===    document.getElementById('    documtElementById('delivered').innerText = shipments.filter(    document.getElementById('    document.geerText = shipments.filt=> {
+    editingId = null;
+    document.getElementById('modalTitle').innerText = 'Add Shipment';
+    ['modalTrackingNumber','modal    ['modalTrackingNumber','momodal  cat    ['modalTrackingNumber','modalEta'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('shipmentModal').style.display = 'flex';
+};
+
+window.openEditModal = async (id) => {
+                                                                                                                             shipments.find(s => s.id === id);
+    document.getElementById('modalTrackingNumber').value = s.trackingNumber;
+    document.getElementById('modalCustomerEmail').value =     document.getElementById('modalCustomerEmail').value =     document.getElementById('modalCustomentById('modalLocation').value = s.location;
+    document.getElementById('modalLat').value = s.lat;
+    document.getElementById('modalLng').value = s.lng;
+    document.getElementById('modalEta').value = s.eta;
+    document.getElementById('shipmentModal').style.display = 'flex';
+};
+
+window.closeModal = () => { document.getElementById('shipmentModal').swindow.closeModal = () => { document.getElementById('shipmentModal').swindow.closeModal = () => { document.getElementById('shipmentModal').swindow.closeModal = () =>awwindow.closeModal = () => { document.getElementById('shipmentModal' documwindow.closeModal = () => { document.er').value = data.trackingNumber;
+};
+
+window.saveShipment = async () => {
+    const data = {
+        trackingNumber: document.getElementById('modalTrackingNumber        trackingNumber: document.getEment.getElementById('modalCustomerEmail'        trackingNumber: document.getElementById('modalTrackingNumber        trackingNumber: document.getEment.getElementById('modalCustomerEmail'        trackingNumber: document.getElementById('modal          trackingNumber: document.getEl').value,
+        eta: document.getElementById('modalEta').value
+    };
+    };
+ eta: document.getElementById('modalEta').valunts/${editingId}`, { method: 'PUT', headers: { 'Content-Type': 'applica ion/json' }, body: JSON.stringify(data) });
+    } else {
+        await fetch('/api/shipments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) });
+    }
+    closeModal();
+    loadShipments();
+};
+
+window.deleteShipment = async (id) => {
+    if (confirm('Delete this shipment?')) {
+        await fetch(`/api/shipments/${id}`, { method: 'DELETE'        await fetch(`/api/shipment}
+};
+
+auth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAuthStatau uauth.onAuthStatauth.onAuthStatauth.onAuthStatauth.onAe auth          document.getElementById('errorMsg').style.display = 'block';
+        }
+    } else {
+        document.getElementById('loginContainer').style.display = 'flex';
+               t.               t.               t.               t.               t.               t.               t.               t.               ync () => { await auth.signOut(); });
+</script>
+</body>
+</html>
